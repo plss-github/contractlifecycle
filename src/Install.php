@@ -224,7 +224,7 @@ class Install
             ]],
             'perevent' => ['name' => 'Per-Event', 'settings' => [
                 'franchise_mode' => 'unlimited', 'auto_renewal' => 0, 'billing_money' => 1,
-                'requires_approval' => 1, 'eligible_roots' => "IT Support\nIT Support per event",
+                'eligible_roots' => "IT Support\nIT Support per event",
                 'min_business' => 60, 'min_offhours' => 60, 'min_weekend' => 60,
             ]],
         ];

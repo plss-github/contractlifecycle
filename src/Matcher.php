@@ -96,7 +96,7 @@ class Matcher
         return $candidates === [] ? 0 : (int) $candidates[0]['id'];
     }
 
-    /** Sem contrato e a categoria é atendida por Per-Event (raiz elegível no tipo Per-Event com aprovação). */
+    /** Sem contrato e a categoria é atendida por Per-Event (raiz elegível no tipo Per-Event). */
     public static function needsPerEvent(int $itilcategories_id): bool
     {
         $type = (int) Settings::global()['perevent_contracttypes_id'];
@@ -104,7 +104,6 @@ class Matcher
             return false;
         }
         $settings = Settings::forType($type);
-        return !empty($settings['requires_approval'])
-            && self::rootMatches(self::rootName($itilcategories_id), (string) $settings['eligible_roots']);
+        return self::rootMatches(self::rootName($itilcategories_id), (string) $settings['eligible_roots']);
     }
 }

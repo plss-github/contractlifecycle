@@ -12,7 +12,6 @@ chdir('/var/www/glpi');
 require '/var/www/glpi/vendor/autoload.php';
 (new \Glpi\Kernel\Kernel('production'))->boot();
 
-use GlpiPlugin\Contractlifecycle\Approval;
 use GlpiPlugin\Contractlifecycle\Calculator;
 use GlpiPlugin\Contractlifecycle\ContractData;
 use GlpiPlugin\Contractlifecycle\Cron;
@@ -286,7 +285,7 @@ Settings::saveRow('global', 0, $g);
 section('Troca de categoria: sem horas re-vincula; com horas pede re-alocação');
 $ticket->update(['id' => $t2, 'itilcategories_id' => CAT_SO]);
 $s = TicketState::get($t2);
-check('chamado sem horas trocado para IT Support → sai do contrato e abre aprovação Per-Event', $s['status'] === 'pending' && (int) $s['contracts_id'] === 0, json_encode($s));
+check('chamado sem horas trocado para IT Support → sai do contrato (sem aprovação)', $s['status'] === 'none' && (int) $s['contracts_id'] === 0, json_encode($s));
 
 $ticket->update(['id' => $tid, 'itilcategories_id' => CAT_SO]);
 $s = TicketState::get($tid);
@@ -298,37 +297,28 @@ check('re-alocar: chamado vai para o contrato de gestão', (int) $s['contracts_i
 check('re-alocar: horas saem do banco de horas', Ledger::totals($horas)['debited'] === 0, json_encode(Ledger::totals($horas)));
 check('re-alocar: horas entram na gestão (40 min → 45 min)', Ledger::totals($gestao)['debited'] === 2700, json_encode(Ledger::totals($gestao)));
 
-section('Per-Event: aprovação do ponto focal, bloqueio e criação do contrato');
-$DB->delete(Focal::getTable(), ['entities_id' => ENTITY]);
-$DB->insert(Focal::getTable(), ['entities_id' => ENTITY, 'role' => 'contract', 'users_id' => 11]);
+section('Per-Event: sem aprovação, contrato criado na solução do chamado');
 $rate_obj = new Rate();
 $rate_id = (int) $rate_obj->add(['name' => 'LABTEST 2026', 'valid_from' => '2026-01-01', 'hourly_value' => '100', 'mult_business' => 1, 'mult_offhours' => 1.5, 'mult_weekend' => 2]);
 
 $pe_ticket = (int) $ticket->add(['name' => 'LABTEST - per event', 'content' => 'x', 'entities_id' => ENTITY, 'itilcategories_id' => CAT_PE]);
 $created['Ticket'][] = $pe_ticket;
 $s = TicketState::get($pe_ticket);
-check('chamado IT Support sem contrato → aprovação pendente', $s['status'] === 'pending', json_encode($s));
-$val = new TicketValidation();
-check('aprovação criada para o ponto focal (contrato)', $val->getFromDBByCrit(['tickets_id' => $pe_ticket, 'itemtype_target' => 'User', 'items_id_target' => 11]));
-check('texto da proposta traz a tabela vigente', str_contains((string) $val->fields['comment_submission'], 'LABTEST 2026'), (string) $val->fields['comment_submission']);
-$blocked = (new TicketTask())->add(['tickets_id' => $pe_ticket, 'content' => 'x', 'actiontime' => 600, 'date' => '2026-11-18 10:00:00']);
-check('tarefa bloqueada enquanto não aprova', $blocked === false);
-
-login('user.gerente');   // só o aprovador pode responder
-$answered = $val->update(['id' => $val->getID(), 'status' => CommonITILValidation::ACCEPTED, 'comment_validation' => 'ok']);
-login('glpi');
-check('ponto focal aprova a validação', (bool) $answered);
+check('chamado IT Support sem contrato → sem aprovação e sem contrato ainda', $s['status'] === 'none' && (int) $s['contracts_id'] === 0, json_encode($s));
+check('nenhuma validação criada', countElementsInTable('glpi_ticketvalidations', ['tickets_id' => $pe_ticket]) === 0);
+$ok = (new TicketTask())->add(['tickets_id' => $pe_ticket, 'content' => 'atendimento', 'actiontime' => 1800, 'date' => '2026-11-18 20:00:00']);
+check('tarefa entra sem bloqueio', (bool) $ok);
+$ticket->update(['id' => $pe_ticket, 'status' => Ticket::SOLVED]);
 $s = TicketState::get($pe_ticket);
-check('aprovado → contrato Per-Event criado e vinculado', $s['status'] === 'linked' && (int) $s['contracts_id'] > 0, json_encode($s));
+check('solucionado → contrato Per-Event criado e vinculado', $s['status'] === 'linked' && (int) $s['contracts_id'] > 0, json_encode($s));
 $pe_contract = (int) $s['contracts_id'];
 $created['Contract'][] = $pe_contract;
 $data = ContractData::forContract($pe_contract);
 check('contrato Per-Event com vigência base (30 dias) e tabela vigente', $data['plugin_contractlifecycle_rates_id'] == $rate_id && $data['end_date'] === date('Y-m-d', strtotime(\GlpiPlugin\Contractlifecycle\Helpers::today() . ' +30 days')), json_encode($data));
-$ok = (new TicketTask())->add(['tickets_id' => $pe_ticket, 'content' => 'atendimento', 'actiontime' => 1800, 'date' => '2026-11-18 20:00:00']);
-check('após aprovação, tarefa entra (30 min às 20h → 1h × R$100 × 1,5 = R$150)', $ok && abs(Ledger::totals($pe_contract)['amount'] - 150) < 0.01, json_encode(Ledger::totals($pe_contract)));
+check('horas já apontadas são debitadas (30 min às 20h → 1h × R$100 × 1,5 = R$150)', abs(Ledger::totals($pe_contract)['amount'] - 150) < 0.01, json_encode(Ledger::totals($pe_contract)));
 $c2 = (int) $ticket->add(['name' => 'LABTEST - per event 2', 'content' => 'x', 'entities_id' => ENTITY, 'itilcategories_id' => $CAT_PE2]);
 $created['Ticket'][] = $c2;
-check('próximo chamado IT Support da entidade usa o Per-Event já aprovado', TicketState::contractOf($c2) === $pe_contract, json_encode(TicketState::get($c2)));
+check('próximo chamado IT Support da entidade usa o Per-Event já criado', TicketState::contractOf($c2) === $pe_contract, json_encode(TicketState::get($c2)));
 
 section('Ação automática: avisos 90/60/30 e renovação');
 $today = '2026-11-16';

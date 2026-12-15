@@ -212,6 +212,11 @@ class FormRunner
 
     private function contract(string $key = 'contract'): ?Contract
     {
+        $raw = $this->raw($key);
+        if (is_array($raw) && !empty($raw['itemtype']) && !is_a((string) $raw['itemtype'], Contract::class, true)) {
+            $this->fail(sprintf(__('A pergunta de contrato devolveu um item do tipo %s.', 'contractlifecycle'), $raw['itemtype']));
+            return null;
+        }
         $id = $this->itemId($key);
         $contract = new Contract();
         if ($id <= 0 || !$contract->getFromDB($id)) {
@@ -228,17 +233,44 @@ class FormRunner
         if (!$contract = $this->contract()) {
             return;
         }
-        $hours = (float) str_replace(',', '.', $this->text('hours'));
-        if ($hours <= 0) {
-            $this->fail(__('Quantidade de horas inválida.', 'contractlifecycle'));
+        $hours = self::parseHours($this->text('hours'));
+        if ($hours === null || $hours <= 0) {
+            $this->fail(sprintf(__('Quantidade de horas inválida: "%s".', 'contractlifecycle'), $this->text('hours')));
             return;
         }
         $id = (int) $contract->getID();
         Ledger::credit($id, Ledger::TYPE_RECHARGE, (int) round($hours * 3600),
             sprintf(__('Formulário de recarga (chamado #%d)', 'contractlifecycle'), $this->ticket?->getID() ?? 0),
             (int) ($this->ticket?->getID() ?? 0));
-        $this->log(sprintf(__('Recarga de %1$s lançada no contrato %2$s. Saldo atual: %3$s.', 'contractlifecycle'),
-            Helpers::hours((int) round($hours * 3600)), $contract->getName(), Helpers::hours(Ledger::totals($id)['balance'])));
+        $this->log(sprintf(__('Recarga de %1$s lançada no contrato %2$s (#%4$d). Saldo atual: %3$s.', 'contractlifecycle'),
+            Helpers::hours((int) round($hours * 3600)), $contract->getName(), Helpers::hours(Ledger::totals($id)['balance']), $id));
+    }
+
+    /** Aceita "10", "1,5", "1.5", "1.500,5", "1,500.5", "2h30" e "10:30"; null quando não é número. */
+    private static function parseHours(string $text): ?float
+    {
+        $text = trim(str_replace("\xC2\xA0", ' ', $text));
+        if (preg_match('/^(\d+)\s*(?:h|:)\s*(\d{1,2})\s*(?:min|m)?$/i', $text, $m)) {
+            return (int) $m[1] + (int) $m[2] / 60;
+        }
+        $text = preg_replace('/\s*(horas?|hrs?|h)$/i', '', $text);
+        if (!preg_match('/^\d[\d.,\s]*$/', $text)) {
+            return null;
+        }
+        $text = str_replace(' ', '', $text);
+        $comma = strrpos($text, ',');
+        $dot = strrpos($text, '.');
+        if ($comma !== false && $dot !== false) {
+            $decimal = $comma > $dot ? ',' : '.';
+            $thousand = $decimal === ',' ? '.' : ',';
+            $text = str_replace($decimal, '#', str_replace($thousand, '', $text));
+        } elseif ($comma !== false || $dot !== false) {
+            $sep = $comma !== false ? ',' : '.';
+            // um só separador seguido de 3 dígitos ("1.500") é milhar; várias ocorrências também
+            $text = substr_count($text, $sep) > 1 || preg_match('/\d\\' . $sep . '\d{3}$/', $text)
+                ? str_replace($sep, '', $text) : str_replace($sep, '#', $text);
+        }
+        return is_numeric(str_replace('#', '.', $text)) ? (float) str_replace('#', '.', $text) : null;
     }
 
     private function renewal(): void
@@ -475,6 +507,17 @@ class FormRunner
         ]));
         $documents = array_map('intval', (array) ($this->raw('proposals') ?? []));
 
+        // horas informadas no formulário: franquia dos contratos de franquia limitada (na falta deles, do primeiro contrato)
+        $hours = null;
+        if ($this->text('hours') !== '') {
+            $hours = self::parseHours($this->text('hours'));
+            if ($hours === null || $hours <= 0) {
+                $this->warn(sprintf(__('Quantidade de horas inválida no formulário: "%s". Franquia não lançada.', 'contractlifecycle'), $this->text('hours')));
+                $hours = null;
+            }
+        }
+        $franchise_types = array_keys(array_filter($byType, fn ($d, $t) => (Settings::forType((int) $t)['franchise_mode'] ?? '') === 'limited', ARRAY_FILTER_USE_BOTH));
+
         $ids = [];
         foreach ($byType as $type => $data) {
             $type_name = $type ? \Dropdown::getDropdownName(ContractType::getTable(), $type) : '';
@@ -495,6 +538,11 @@ class FormRunner
                 'end_date'           => $end,
                 'tickets_id_origin'  => (int) ($this->ticket?->getID() ?? 0),
             ]);
+            if ($hours !== null && (in_array($type, $franchise_types, true) || ($franchise_types === [] && $ids === []))) {
+                ContractData::upsert($contracts_id, ['franchise_hours' => round($hours, 2)]);
+                Ledger::franchiseChanged($contracts_id, null, round($hours, 2));
+                $this->log(sprintf(__('Franquia de %s lançada no extrato do contrato.', 'contractlifecycle'), Helpers::hours((int) round($hours * 3600))));
+            }
             foreach (array_unique($data['categories']) as $category) {
                 Service::addCategory($contracts_id, (int) $category);
             }

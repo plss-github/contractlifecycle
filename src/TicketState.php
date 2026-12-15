@@ -9,7 +9,7 @@ use Ticket;
 use Ticket_Contract;
 
 /**
- * Situação do chamado perante os contratos: contrato vinculado, aprovação Per-Event pendente/recusada,
+ * Situação do chamado perante os contratos: contrato vinculado
  * ou re-alocação pendente (categoria/entidade mudou depois de haver horas debitadas).
  * O vínculo em si usa a tabela do core (Ticket_Contract), visível na aba Contratos do chamado.
  */
@@ -19,8 +19,6 @@ class TicketState extends CommonDBTM
 
     public const STATUS_NONE     = 'none';
     public const STATUS_LINKED   = 'linked';
-    public const STATUS_PENDING  = 'pending';
-    public const STATUS_REFUSED  = 'refused';
 
     public const MODE_AUTO     = 'auto';
     public const MODE_MANUAL   = 'manual';
@@ -97,7 +95,7 @@ class TicketState extends CommonDBTM
         ]);
     }
 
-    /** Roda o encaixe: contrato, aprovação Per-Event ou nada. */
+    /** Roda o encaixe: contrato ou nada (o Per-Event só nasce quando o chamado é solucionado). */
     public static function applyMatch(Ticket $ticket): void
     {
         $id = (int) $ticket->getID();
@@ -109,9 +107,6 @@ class TicketState extends CommonDBTM
         $state = self::get($id);
         if ($state['link_mode'] !== self::MODE_MANUAL) {
             self::link($id, 0, '');
-        }
-        if (Matcher::needsPerEvent((int) $ticket->fields['itilcategories_id'])) {
-            Approval::request($ticket);
         }
     }
 
@@ -164,8 +159,9 @@ class TicketState extends CommonDBTM
 
     public static function ticketUpdated(Ticket $ticket): void
     {
-        if (in_array('global_validation', (array) $ticket->updates, true)) {
-            Approval::globalValidationChanged($ticket);
+        if (in_array('status', (array) $ticket->updates, true)
+            && in_array((int) $ticket->fields['status'], [Ticket::SOLVED, Ticket::CLOSED], true)) {
+            PerEvent::ticketSolved($ticket);
         }
         if (in_array('status', (array) $ticket->updates, true) && (int) $ticket->fields['status'] === Ticket::CLOSED) {
             foreach (ContractData::activateFromTicket($ticket) as $contracts_id) {

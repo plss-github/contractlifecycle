@@ -26,10 +26,9 @@ horário, saldos, Per-Event com aprovação e avisos de renovação.
   (início | fim | comercial | não comercial) e, com *cobrar pela faixa mais cara*, a faixa de maior cobrança (empate segue a regra).
   O tempo debitado vai também para *Custos* do chamado. "Cobrar pela faixa mais cara" (antes "arredondar") só escolhe
   a faixa de um apontamento que cruza faixas; o arredondamento do tempo é a opção acima.
-- **Per-Event**: chamado numa categoria elegível sem contrato abre aprovação para os pontos focais da entidade
-  (ou um grupo de reserva). Aprovado → contrato Per-Event com vigência base e a versão vigente da *Tabela
-  Per-Event* (valor/hora e multiplicadores; nova versão só afeta contratos futuros). Enquanto não aprova, o
-  apontamento pode ficar bloqueado.
+- **Per-Event**: chamado numa categoria elegível sem contrato não pede aprovação. Quando é solucionado, o plugin
+  cria o contrato Per-Event da entidade (vigência base e a versão vigente da *Tabela Per-Event*: valor/hora e
+  multiplicadores; nova versão só afeta contratos futuros), vincula o chamado e debita as horas já apontadas.
 - **Pontos focais** (aba na entidade): contrato, financeiro e técnico, vários usuários por papel; sem ninguém,
   vale a entidade pai.
 - **Ação automática diária** (`lifecycle`): avisos de renovação (ex.: 90/60/30 dias) e renovação automática

@@ -34,13 +34,7 @@
             {% endif %}
          </div>
       {% elseif context == 'ticket' %}
-         {% if state.status == 'pending' %}
-            <div class="text-warning"><i class="ti ti-hourglass"></i> {{ __('Sem contrato: aguardando a aprovação Per-Event do ponto focal para liberar o atendimento.', 'contractlifecycle') }}</div>
-         {% elseif state.status == 'refused' %}
-            <div class="text-danger"><i class="ti ti-ban"></i> {{ __('Aprovação Per-Event recusada: chamado sem cobertura contratual.', 'contractlifecycle') }}</div>
-         {% else %}
             <div class="text-muted small"><i class="ti ti-file-off"></i> {{ __('Nenhum contrato vigente cobre o serviço deste chamado.', 'contractlifecycle') }}</div>
-         {% endif %}
       {% endif %}
 
       {% if context == 'ticket' and state.needs_realloc %}

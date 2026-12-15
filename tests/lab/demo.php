@@ -9,7 +9,7 @@
  *  - contrato 5 "PAMPLONA - 304-2026" → Gestão, serviços = árvore IT Support da Pamplona (como a regra do QA)
  *  - ponto focal (contrato) = user.gerente
  *  - chamados LABDEMO com tarefas em várias faixas
- * Advice Health (entidade 12): chamado IT Support sem contrato → aprovação Per-Event pendente.
+ * Advice Health (entidade 12): chamado IT Support sem contrato → contrato Per-Event só nasce quando o chamado é solucionado.
  */
 
 ob_start();

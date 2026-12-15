@@ -10,7 +10,7 @@ use User;
 
 /**
  * Pontos focais da entidade (contrato, financeiro, técnico), cada papel com vários usuários.
- * Quem recebe avisos e aprova Per-Event é definido por papel na configuração geral.
+ * Quem recebe os avisos de renovação é definido por papel na configuração geral.
  */
 class Focal extends CommonDBTM
 {

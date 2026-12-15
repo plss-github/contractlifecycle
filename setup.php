@@ -9,7 +9,7 @@
  */
 
 use Glpi\Plugin\Hooks;
-use GlpiPlugin\Contractlifecycle\Approval;
+use GlpiPlugin\Contractlifecycle\PerEvent;
 use GlpiPlugin\Contractlifecycle\Balance;
 use GlpiPlugin\Contractlifecycle\ContractData;
 use GlpiPlugin\Contractlifecycle\Focal;
@@ -22,7 +22,7 @@ use GlpiPlugin\Contractlifecycle\Service;
 use GlpiPlugin\Contractlifecycle\Settings;
 use GlpiPlugin\Contractlifecycle\TicketState;
 
-define('PLUGIN_CONTRACTLIFECYCLE_VERSION', '1.1.2');
+define('PLUGIN_CONTRACTLIFECYCLE_VERSION', '1.1.3');
 define('PLUGIN_CONTRACTLIFECYCLE_MIN_GLPI', '11.0.0'); // inclusivo
 define('PLUGIN_CONTRACTLIFECYCLE_MAX_GLPI', '12.1.0'); // exclusivo: aceita 11.0.x até 12.0.x
 
@@ -49,10 +49,8 @@ function plugin_init_contractlifecycle()
         Ticket::class           => [TicketState::class, 'ticketUpdated'],
         TicketTask::class       => [Ledger::class, 'taskChanged'],
         TicketCost::class       => [Ledger::class, 'costChanged'],
-        TicketValidation::class => [Approval::class, 'validationUpdated'],
     ];
     $PLUGIN_HOOKS[Hooks::PRE_ITEM_ADD]['contractlifecycle'] = [
-        TicketTask::class      => [Approval::class, 'preTaskAdd'],
         Ticket::class          => [TicketState::class, 'preTicketAdd'],
         Ticket_Contract::class => [TicketState::class, 'preLinkAdd'],
     ];

@@ -80,6 +80,7 @@ class FormAction extends CommonDBTM
                 'country'         => $f('client', __('País', 'contractlifecycle'), ['País'], $text),
                 'begin'           => $f('contract', __('Início do contrato', 'contractlifecycle'), ['Início de contrato', 'Incio de contrato', 'Início do contrato'], ['DateTime']),
                 'end'             => $f('contract', __('Fim do contrato', 'contractlifecycle'), ['Fim de contrato', 'Fim do contrato'], ['DateTime']),
+                'hours'           => $f('contract', __('Horas contratadas (franquia)', 'contractlifecycle'), ['Quantidade de horas do contrato', 'Quantidade de horas', 'Horas contratadas', 'Horas'], ['Number', 'ShortText']),
                 'opportunity'     => $f('contract', __('Número da oportunidade', 'contractlifecycle'), ['Número da oportunidade comercial', 'Número da oportunidade'], $text),
                 'sales_name'      => $f('contract', __('Responsável comercial', 'contractlifecycle'), ['Responsável Comercial'], $text),
                 'sales_email'     => $f('contract', __('E-mail do responsável comercial', 'contractlifecycle'), ['Email Resp. Comercial', 'E-mail Resp. Comercial'], $text),

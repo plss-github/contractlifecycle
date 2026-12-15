@@ -191,10 +191,6 @@ class Settings extends CommonDBTM
                 'tab' => 'billing', 'type' => 'bool', 'default' => 0,
                 'label' => __('Cobrar em valor (tabela Per-Event)', 'contractlifecycle'),
             ],
-            'requires_approval' => [
-                'tab' => 'billing', 'type' => 'bool', 'default' => 0,
-                'label' => __('Exige aprovação do ponto focal para atender', 'contractlifecycle'),
-            ],
             'eligible_roots' => [
                 'tab' => 'billing', 'type' => 'lines', 'default' => '',
                 'label' => __('Cobre toda categoria cuja raiz se chama', 'contractlifecycle'),
@@ -222,20 +218,11 @@ class Settings extends CommonDBTM
             'perevent_contracttypes_id' => [
                 'tab' => 'perevent', 'scope' => 'global', 'type' => 'dropdown', 'itemtype' => ContractType::class, 'default' => 0,
                 'label' => __('Tipo de contrato Per-Event', 'contractlifecycle'),
-                'help' => __('Usado para abrir a aprovação e criar o contrato quando nenhum contrato cobre o chamado.', 'contractlifecycle'),
+                'help' => __('Usado para criar o contrato quando um chamado é solucionado e nenhum contrato cobre o serviço.', 'contractlifecycle'),
             ],
             'perevent_duration_days' => [
                 'tab' => 'perevent', 'scope' => 'global', 'type' => 'int', 'default' => 30, 'unit' => __('dias', 'contractlifecycle'),
                 'label' => __('Vigência base do contrato Per-Event', 'contractlifecycle'),
-            ],
-            'approval_roles' => [
-                'tab' => 'perevent', 'scope' => 'global', 'type' => 'multi', 'default' => ['contract', 'financial'],
-                'label' => __('Quem aprova', 'contractlifecycle'), 'options' => self::roleLabels(),
-            ],
-            'approval_groups_id' => [
-                'tab' => 'perevent', 'scope' => 'global', 'type' => 'dropdown', 'itemtype' => Group::class, 'default' => 0,
-                'label' => __('Grupo aprovador de reserva', 'contractlifecycle'),
-                'help' => __('Usado quando a entidade não tem ponto focal cadastrado.', 'contractlifecycle'),
             ],
             // ---- Formulários (só global)
             'onboard_parent_entity' => [
@@ -267,10 +254,6 @@ class Settings extends CommonDBTM
                 'tab' => 'forms', 'scope' => 'global', 'type' => 'int', 'default' => 30, 'unit' => __('dias', 'contractlifecycle'),
                 'label' => __('Cancelamento: encerrar após', 'contractlifecycle'),
                 'help' => __('Usado quando o formulário não informa a data de encerramento.', 'contractlifecycle'),
-            ],
-            'block_until_approved' => [
-                'tab' => 'perevent', 'scope' => 'global', 'type' => 'bool', 'default' => 1,
-                'label' => __('Bloquear apontamento até a aprovação', 'contractlifecycle'),
             ],
         ];
     }
