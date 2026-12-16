@@ -483,6 +483,32 @@ class FormRunner
         return array_filter($created);
     }
 
+    /**
+     * Horas informadas nas seções de serviços (pergunta "Quantidade de horas", "Horas" ou "Quantidade", numérica
+     * ou texto curto), somadas por área do catálogo.
+     *
+     * @return array<string, float>
+     */
+    private function areaHours(): array
+    {
+        $sections = $this->config['mapping']['_sections'] ?? [];
+        $names = array_map([FormAction::class, 'norm'], ['Quantidade de horas', 'Horas', 'Quantidade']);
+        $out = [];
+        foreach ($this->questions as $q) {
+            $area = $sections[$q['section_uuid']]['area'] ?? '';
+            if ($area === '' || !in_array($q['short_type'], ['Number', 'ShortText'], true)
+                || !in_array(FormAction::norm($q['name']), $names, true)) {
+                continue;
+            }
+            $raw = $this->answers[(int) $q['id']]['raw_answer'] ?? null;
+            $value = is_scalar($raw) ? self::parseHours(trim((string) $raw)) : null;
+            if ($value !== null && $value > 0) {
+                $out[$area] = ($out[$area] ?? 0.0) + $value;
+            }
+        }
+        return $out;
+    }
+
     private function createContracts(int $entities_id, string $client, array $byArea): array
     {
         $global = Settings::global();
@@ -507,7 +533,9 @@ class FormRunner
         ]));
         $documents = array_map('intval', (array) ($this->raw('proposals') ?? []));
 
-        // horas informadas no formulário: franquia dos contratos de franquia limitada (na falta deles, do primeiro contrato)
+        // horas informadas no formulário: a pergunta global (se mapeada) vale para os contratos de franquia limitada
+        // (na falta deles, para o primeiro contrato); sem ela, vale a soma das horas ("Quantidade") das seções de
+        // serviços das áreas de cada contrato
         $hours = null;
         if ($this->text('hours') !== '') {
             $hours = self::parseHours($this->text('hours'));
@@ -516,6 +544,7 @@ class FormRunner
                 $hours = null;
             }
         }
+        $area_hours = $this->areaHours();
         $franchise_types = array_keys(array_filter($byType, fn ($d, $t) => (Settings::forType((int) $t)['franchise_mode'] ?? '') === 'limited', ARRAY_FILTER_USE_BOTH));
 
         $ids = [];
@@ -538,10 +567,19 @@ class FormRunner
                 'end_date'           => $end,
                 'tickets_id_origin'  => (int) ($this->ticket?->getID() ?? 0),
             ]);
+            $contract_hours = null;
             if ($hours !== null && (in_array($type, $franchise_types, true) || ($franchise_types === [] && $ids === []))) {
-                ContractData::upsert($contracts_id, ['franchise_hours' => round($hours, 2)]);
-                Ledger::franchiseChanged($contracts_id, null, round($hours, 2));
-                $this->log(sprintf(__('Franquia de %s lançada no extrato do contrato.', 'contractlifecycle'), Helpers::hours((int) round($hours * 3600))));
+                $contract_hours = $hours;
+            } elseif ($hours === null) {
+                $sum = array_sum(array_map(fn ($a) => $area_hours[$a] ?? 0.0, $data['areas']));
+                $contract_hours = $sum > 0 ? $sum : null;
+            }
+            if ($contract_hours !== null) {
+                ContractData::upsert($contracts_id, ['franchise_hours' => round($contract_hours, 2)]);
+                Ledger::franchiseChanged($contracts_id, null, round($contract_hours, 2));
+                $this->log(sprintf(__('Franquia de %s lançada no extrato do contrato.', 'contractlifecycle'), Helpers::hours((int) round($contract_hours * 3600))));
+            } elseif (in_array($type, $franchise_types, true)) {
+                $this->warn(sprintf(__('Contrato %s é de franquia limitada, mas o formulário não trouxe horas (mapeie "Horas contratadas" ou use "Quantidade de horas" na seção da área): franquia em 0h.', 'contractlifecycle'), $contract_name));
             }
             foreach (array_unique($data['categories']) as $category) {
                 Service::addCategory($contracts_id, (int) $category);

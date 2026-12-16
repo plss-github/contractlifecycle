@@ -174,6 +174,7 @@ $answers = [
     qid($F, 'Nome', 'Financeiro') => 'Fabio', qid($F, 'Sobrenome', 'Financeiro') => 'Financeiro', qid($F, 'E-mail', 'Financeiro') => 'fabio@labtest.local', qid($F, 'Telefone', 'Financeiro') => '47 9999-0002',
     qid($F, 'Banco de Dados', 'IT Support') => [optionKey(qid($F, 'Banco de Dados', 'IT Support'), 'MySQL'), optionKey(qid($F, 'Banco de Dados', 'IT Support'), 'Oracle')],
     qid($F, 'Sistema Operacional', 'IT Support') => [optionKey(qid($F, 'Sistema Operacional', 'IT Support'), 'Linux/Unix')],
+    qid($F, 'Quantidade', 'IT Support') => '40',
     qid($F, 'Proteção de Dados', 'Cloud Backup') => [optionKey(qid($F, 'Proteção de Dados', 'Cloud Backup'), 'Backup')],
 ];
 $ticket = submit($F, $answers);
@@ -200,6 +201,7 @@ $horas = (int) ($contracts[1]['id'] ?? 0);
 check('serviços: Gestão com 3 categorias de Cloud, Banco de Horas com 6 de IT Support', count(Service::categoriesOf($gestao)) === 3 && count(Service::categoriesOf($horas)) === 6);
 $data = ContractData::forContract($horas);
 check('contrato aguardando ativação, com vigência planejada', (int) $data['pending_activation'] === 1 && $data['planned_begin'] === '2026-11-01' && $data['planned_end'] === '2027-10-31', json_encode($data));
+check('horas da seção IT Support ("Quantidade" = 40) viram a franquia do Banco de Horas e entram no extrato', (float) $data['franchise_hours'] === 40.0 && Ledger::totals($horas)['credits'] === 144000, json_encode($data) . "\n" . json_encode(Ledger::totals($horas)) . "\n" . ($run['report'] ?? ''));
 check('contrato pendente não é vigente (não pega chamados)', !ContractData::isActiveOn(Contract::getById($horas)->fields, '2026-11-16'));
 
 $master = new User();
